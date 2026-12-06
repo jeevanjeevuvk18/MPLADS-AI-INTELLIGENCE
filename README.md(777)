@@ -1,0 +1,132 @@
+# 🏛️ MPLADS INTELLIGENCE
+
+### Karnataka AI-Powered Development & Project Monitoring System
+
+MPLADS Intelligence is a web-based project monitoring and development management platform designed to support transparent monitoring of infrastructure projects, fund utilisation, district development and citizen feedback.
+
+## 🎯 Project Objectives
+
+- Monitor infrastructure development projects.
+- Track project progress across Karnataka districts.
+- Monitor sanctioned and utilised funds.
+- Provide project status information.
+- Collect citizen feedback.
+- Identify delayed projects and potential risks.
+- Generate development reports.
+- Support administrative decision-making.
+
+## 🌟 Main Modules
+
+1. Government Dashboard
+2. Leadership Information
+3. Karnataka District Monitoring
+4. MPLADS Project Management
+5. Fund Management
+6. Infrastructure Gallery
+7. AI Project Intelligence
+8. Citizen Feedback
+9. Reports and Analytics
+10. Administration
+
+## 🛠️ Technologies Used
+
+- Python
+- Streamlit
+- Supabase
+- PostgreSQL
+- Pandas
+- NumPy
+- Plotly
+- GitHub
+- Streamlit Community Cloud
+
+## 📁 Project Structure
+
+MPLADS-INTELLIGENCE/
+
+├── app.py
+
+├── database.py
+
+├── auth_backend.py
+
+├── requirements.txt
+
+├── schema.sql
+
+├── README.md
+
+└── .streamlit/
+
+    └── config.toml
+
+## ⚙️ Local Installation
+
+### Step 1: Clone repository
+
+git clone YOUR_GITHUB_REPOSITORY_URL
+
+### Step 2: Open project folder
+
+cd MPLADS-INTELLIGENCE
+
+### Step 3: Install packages
+
+pip install -r requirements.txt
+
+### Step 4: Configure Supabase
+
+Add your Supabase URL and API key to Streamlit secrets.
+
+### Step 5: Run application
+
+streamlit run app.py
+
+## 🗄️ Database
+
+Supabase is used for database management and authentication.
+
+Database tables:
+
+- profiles
+- projects
+- citizen_feedback
+- project_updates
+
+Execute schema.sql in the Supabase SQL Editor.
+
+## ☁️ Deployment
+
+The project can be deployed using Streamlit Community Cloud.
+
+1. Upload project files to GitHub.
+2. Open Streamlit Community Cloud.
+3. Connect your GitHub repository.
+4. Select app.py as the main file.
+5. Configure Supabase secrets.
+6. Deploy the application.
+
+## 🔐 Security
+
+- Supabase authentication.
+- Role-based access.
+- Database Row Level Security.
+- Secure API configuration.
+
+## 📊 Expected Outcomes
+
+- Improved project monitoring.
+- Better development transparency.
+- Centralised project information.
+- Easier district-level reporting.
+- Improved citizen participation.
+
+## ⚠️ Disclaimer
+
+This is an independent academic demonstration project. It is not an official Government of Karnataka website. Government emblems, photographs, names and project data must be used accurately and with appropriate permissions.
+
+## 👨‍💻 Project
+
+MPLADS INTELLIGENCE
+
+Karnataka Development Monitoring System
