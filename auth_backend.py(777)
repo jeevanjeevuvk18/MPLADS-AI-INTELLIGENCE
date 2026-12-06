@@ -1,0 +1,185 @@
+import streamlit as st
+from database import get_database
+
+
+# ==========================================
+# MPLADS INTELLIGENCE
+# AUTHENTICATION BACKEND
+# ==========================================
+
+
+def login_user(email, password):
+    """
+    Authenticate users through Supabase Auth.
+    """
+
+    db = get_database()
+
+    if db is None:
+        return False, "Database connection unavailable."
+
+    try:
+        response = db.auth.sign_in_with_password({
+            "email": email.strip(),
+            "password": password
+        })
+
+        user = response.user
+
+        if user is None:
+            return False, "Invalid login credentials."
+
+        # Retrieve user profile and role
+        profile_response = (
+            db.table("profiles")
+            .select("*")
+            .eq("id", str(user.id))
+            .maybe_single()
+            .execute()
+        )
+
+        profile = profile_response.data
+
+        if not profile:
+            db.auth.sign_out()
+            return False, (
+                "User profile not found. "
+                "Contact the administrator."
+            )
+
+        if not profile.get("is_active", True):
+            db.auth.sign_out()
+            return False, "Your account is inactive."
+
+        st.session_state["authenticated"] = True
+        st.session_state["user_id"] = str(user.id)
+        st.session_state["email"] = user.email
+        st.session_state["full_name"] = profile.get(
+            "full_name", "User"
+        )
+        st.session_state["role"] = profile.get(
+            "role", "citizen"
+        )
+        st.session_state["district"] = profile.get(
+            "district", ""
+        )
+
+        return True, "Login successful."
+
+    except Exception:
+        return False, (
+            "Login failed. Check your email, password "
+            "and account configuration."
+        )
+
+
+# ==========================================
+# LOGOUT
+# ==========================================
+
+def logout_user():
+
+    db = get_database()
+
+    try:
+        if db is not None:
+            db.auth.sign_out()
+    except Exception:
+        pass
+
+    keys = [
+        "authenticated",
+        "user_id",
+        "email",
+        "full_name",
+        "role",
+        "district"
+    ]
+
+    for key in keys:
+        st.session_state.pop(key, None)
+
+
+# ==========================================
+# AUTHENTICATION STATUS
+# ==========================================
+
+def is_logged_in():
+
+    return st.session_state.get(
+        "authenticated", False
+    )
+
+
+# ==========================================
+# CURRENT USER
+# ==========================================
+
+def get_current_user():
+
+    if not is_logged_in():
+        return None
+
+    return {
+        "id": st.session_state.get("user_id"),
+        "email": st.session_state.get("email"),
+        "full_name": st.session_state.get("full_name"),
+        "role": st.session_state.get("role"),
+        "district": st.session_state.get("district")
+    }
+
+
+# ==========================================
+# ROLE MANAGEMENT
+# ==========================================
+
+def get_user_role():
+
+    if not is_logged_in():
+        return None
+
+    return st.session_state.get("role")
+
+
+def is_admin():
+
+    return get_user_role() == "admin"
+
+
+def is_officer():
+
+    return get_user_role() == "officer"
+
+
+def is_citizen():
+
+    return get_user_role() == "citizen"
+
+
+# ==========================================
+# ACCESS CONTROL
+# ==========================================
+
+def require_login():
+
+    if not is_logged_in():
+        st.warning("Please log in to access this section.")
+        st.stop()
+
+
+def require_admin():
+
+    require_login()
+
+    if not is_admin():
+        st.error("Administrator access required.")
+        st.stop()
+
+
+def require_officer():
+
+    require_login()
+
+    if get_user_role() not in ["admin", "officer"]:
+        st.error("Government officer access required.")
+        st.stop()
