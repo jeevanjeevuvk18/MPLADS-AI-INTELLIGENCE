@@ -1,0 +1,123 @@
+import streamlit as st
+
+# ==========================================
+# MPLADS INFRASTRUCTURE GALLERY
+# ==========================================
+
+GALLERY_IMAGES = [
+    {
+        "title": "Road Development",
+        "category": "Transportation",
+        "description": "Road construction and connectivity projects.",
+        "image": "https://images.unsplash.com/photo-1545459720-aac8509eb02d?w=1000"
+    },
+    {
+        "title": "Bridge Construction",
+        "category": "Transportation",
+        "description": "Bridge infrastructure and public connectivity.",
+        "image": "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1000"
+    },
+    {
+        "title": "School Infrastructure",
+        "category": "Education",
+        "description": "Educational infrastructure and public facilities.",
+        "image": "https://images.unsplash.com/photo-1580582932707-520aed937b7b?w=1000"
+    },
+    {
+        "title": "Hospital Development",
+        "category": "Healthcare",
+        "description": "Healthcare buildings and public infrastructure.",
+        "image": "https://images.unsplash.com/photo-1586773860418-d37222d8fce3?w=1000"
+    },
+    {
+        "title": "Drinking Water Facilities",
+        "category": "Water Supply",
+        "description": "Water supply and community facilities.",
+        "image": "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=1000"
+    },
+    {
+        "title": "Community Buildings",
+        "category": "Community",
+        "description": "Public halls and community development.",
+        "image": "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1000"
+    },
+    {
+        "title": "Public Lighting",
+        "category": "Electricity",
+        "description": "Street lighting and public infrastructure.",
+        "image": "https://images.unsplash.com/photo-1519501025264-65ba15a82390?w=1000"
+    },
+    {
+        "title": "Urban Development",
+        "category": "Urban Development",
+        "description": "Urban public infrastructure and facilities.",
+        "image": "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=1000"
+    },
+    {
+        "title": "Public Parks",
+        "category": "Environment",
+        "description": "Parks and public recreational spaces.",
+        "image": "https://images.unsplash.com/photo-1519331379826-4b0e9a1a5c2d?w=1000"
+    }
+]
+
+
+def render_infrastructure_gallery():
+
+    st.title("🏗️ Infrastructure Gallery")
+
+    st.write(
+        "Visual showcase of infrastructure categories "
+        "relevant to public development projects."
+    )
+
+    st.info(
+        "These are illustrative stock photographs, "
+        "not verified photographs of completed MPLADS works."
+    )
+
+    categories = [
+        "All Categories"
+    ] + sorted(
+        set(item["category"] for item in GALLERY_IMAGES)
+    )
+
+    selected = st.selectbox(
+        "Filter by Infrastructure Category",
+        categories
+    )
+
+    if selected == "All Categories":
+        images = GALLERY_IMAGES
+    else:
+        images = [
+            item for item in GALLERY_IMAGES
+            if item["category"] == selected
+        ]
+
+    st.markdown("---")
+
+    columns = st.columns(3)
+
+    for index, item in enumerate(images):
+
+        with columns[index % 3]:
+
+            st.image(
+                item["image"],
+                use_container_width=True
+            )
+
+            st.subheader(item["title"])
+
+            st.caption(item["category"])
+
+            st.write(item["description"])
+
+            st.markdown("---")
+
+    st.caption(
+        "Photographs are illustrative. Replace them with "
+        "verified Karnataka project photographs before "
+        "presenting them as actual government works."
+    )
