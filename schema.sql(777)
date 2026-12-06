@@ -1,0 +1,261 @@
+-- ==========================================
+-- MPLADS INTELLIGENCE
+-- KARNATAKA PROJECT MONITORING DATABASE
+-- ==========================================
+
+create extension if not exists pgcrypto;
+
+-- ==========================================
+-- 1. USER PROFILES
+-- ==========================================
+
+create table if not exists public.profiles (
+    id uuid primary key references auth.users(id)
+        on delete cascade,
+    full_name text not null,
+    email text unique,
+    role text not null default 'officer'
+        check (role in ('admin', 'officer', 'citizen')),
+    district text,
+    is_active boolean default true,
+    created_at timestamptz default now()
+);
+
+-- ==========================================
+-- 2. MPLADS PROJECTS
+-- ==========================================
+
+create table if not exists public.projects (
+    id uuid primary key default gen_random_uuid(),
+    project_name text not null,
+    description text,
+    district text not null,
+    constituency text,
+    category text,
+    sanctioned_amount numeric(15,2) default 0,
+    released_amount numeric(15,2) default 0,
+    utilised_amount numeric(15,2) default 0,
+    status text default 'Proposed'
+        check (
+            status in (
+                'Proposed',
+                'Approved',
+                'Ongoing',
+                'Completed',
+                'Delayed'
+            )
+        ),
+    progress integer default 0
+        check (progress between 0 and 100),
+    contractor_name text,
+    start_date date,
+    expected_completion date,
+    created_by uuid references public.profiles(id),
+    created_at timestamptz default now(),
+    updated_at timestamptz default now()
+);
+
+-- ==========================================
+-- 3. CITIZEN FEEDBACK
+-- ==========================================
+
+create table if not exists public.citizen_feedback (
+    id uuid primary key default gen_random_uuid(),
+    citizen_name text not null,
+    district text not null,
+    project_id uuid references public.projects(id)
+        on delete set null,
+    feedback_message text not null,
+    feedback_status text default 'Pending',
+    created_at timestamptz default now()
+);
+
+-- ==========================================
+-- 4. PROJECT UPDATES
+-- ==========================================
+
+create table if not exists public.project_updates (
+    id uuid primary key default gen_random_uuid(),
+    project_id uuid references public.projects(id)
+        on delete cascade,
+    update_title text not null,
+    update_description text,
+    progress integer
+        check (progress between 0 and 100),
+    updated_by uuid references public.profiles(id),
+    created_at timestamptz default now()
+);
+
+-- ==========================================
+-- 5. INDEXES
+-- ==========================================
+
+create index if not exists idx_projects_district
+on public.projects(district);
+
+create index if not exists idx_projects_status
+on public.projects(status);
+
+create index if not exists idx_feedback_district
+on public.citizen_feedback(district);
+
+create index if not exists idx_updates_project
+on public.project_updates(project_id);
+
+-- ==========================================
+-- 6. ENABLE ROW LEVEL SECURITY
+-- ==========================================
+
+alter table public.profiles enable row level security;
+alter table public.projects enable row level security;
+alter table public.citizen_feedback enable row level security;
+alter table public.project_updates enable row level security;
+
+-- ==========================================
+-- 7. HELPER FUNCTION
+-- ==========================================
+
+create or replace function public.current_user_role()
+returns text
+language sql
+security definer
+stable
+set search_path = ''
+as $$
+    select role
+    from public.profiles
+    where id = (select auth.uid())
+      and is_active = true
+    limit 1;
+$$;
+
+-- ==========================================
+-- 8. PROFILE POLICIES
+-- ==========================================
+
+create policy "Users can view own profile"
+on public.profiles
+for select
+to authenticated
+using (
+    id = (select auth.uid())
+    or public.current_user_role() = 'admin'
+);
+
+create policy "Admins can insert profiles"
+on public.profiles
+for insert
+to authenticated
+with check (
+    public.current_user_role() = 'admin'
+);
+
+create policy "Admins can update profiles"
+on public.profiles
+for update
+to authenticated
+using (
+    public.current_user_role() = 'admin'
+)
+with check (
+    public.current_user_role() = 'admin'
+);
+
+-- ==========================================
+-- 9. PROJECT POLICIES
+-- ==========================================
+
+create policy "Authenticated users can view projects"
+on public.projects
+for select
+to authenticated
+using (true);
+
+create policy "Admins can insert projects"
+on public.projects
+for insert
+to authenticated
+with check (
+    public.current_user_role() = 'admin'
+);
+
+create policy "Admins can update projects"
+on public.projects
+for update
+to authenticated
+using (
+    public.current_user_role() = 'admin'
+)
+with check (
+    public.current_user_role() = 'admin'
+);
+
+create policy "Admins can delete projects"
+on public.projects
+for delete
+to authenticated
+using (
+    public.current_user_role() = 'admin'
+);
+
+-- ==========================================
+-- 10. FEEDBACK POLICIES
+-- ==========================================
+
+create policy "Authenticated users can view feedback"
+on public.citizen_feedback
+for select
+to authenticated
+using (
+    public.current_user_role() in ('admin', 'officer')
+);
+
+create policy "Anyone can submit feedback"
+on public.citizen_feedback
+for insert
+to anon, authenticated
+with check (true);
+
+create policy "Admins can update feedback"
+on public.citizen_feedback
+for update
+to authenticated
+using (
+    public.current_user_role() = 'admin'
+)
+with check (
+    public.current_user_role() = 'admin'
+);
+
+-- ==========================================
+-- 11. PROJECT UPDATE POLICIES
+-- ==========================================
+
+create policy "Authenticated users can view updates"
+on public.project_updates
+for select
+to authenticated
+using (true);
+
+create policy "Admins and officers can add updates"
+on public.project_updates
+for insert
+to authenticated
+with check (
+    public.current_user_role() in ('admin', 'officer')
+);
+
+create policy "Admins can manage updates"
+on public.project_updates
+for update
+to authenticated
+using (
+    public.current_user_role() = 'admin'
+)
+with check (
+    public.current_user_role() = 'admin'
+);
+
+-- ==========================================
+-- DATABASE SETUP COMPLETE
+-- ==========================================
