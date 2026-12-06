@@ -1,0 +1,179 @@
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+# ==========================================
+# MPLADS INTELLIGENCE - DASHBOARD MODULE
+# ==========================================
+
+def find_column(df, keywords):
+    """Find a matching column using common column names."""
+    for column in df.columns:
+        name = str(column).lower().replace("_", " ")
+        if any(word in name for word in keywords):
+            return column
+    return None
+
+
+def render_dashboard(records):
+
+    st.title("🏛️ MPLADS INTELLIGENCE")
+    st.subheader("Karnataka Development Monitoring Dashboard")
+
+    if not records:
+        st.warning("No project records are available.")
+        return
+
+    # Combine records from all uploaded files
+    frames = []
+
+    for item in records.values():
+        df = item["data"].copy()
+        df["SOURCE_FILE"] = item["filename"]
+        df["PROJECT_STAGE"] = item["stage"]
+        frames.append(df)
+
+    if not frames:
+        st.info("No records found.")
+        return
+
+    data = pd.concat(frames, ignore_index=True, sort=False)
+
+    # Identify common columns
+    district_col = find_column(
+        data, ["district"]
+    )
+
+    status_col = find_column(
+        data, ["status", "stage"]
+    )
+
+    amount_col = find_column(
+        data, ["sanction_amount", "sanctioned_amount",
+               "sanction amount", "sanctioned amount"]
+    )
+
+    if amount_col is None:
+        amount_col = find_column(
+            data, ["recommended_amount", "actual_amount",
+                   "amount", "value"]
+        )
+
+    # Summary metrics
+    st.markdown("### 📊 Project Overview")
+
+    total_records = len(data)
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total Records", f"{total_records:,}")
+    col2.metric("Districts Covered",
+                data[district_col].nunique()
+                if district_col else "Not available")
+    col3.metric("Data Files", len(records))
+
+    # Financial summary
+    if amount_col:
+        amounts = pd.to_numeric(
+            data[amount_col].astype(str).str.replace(",", ""),
+            errors="coerce"
+        )
+
+        total_amount = amounts.sum()
+
+        st.markdown("### 💰 Financial Overview")
+
+        st.metric(
+            "Total Amount in Uploaded Records",
+            f"₹{total_amount:,.2f}"
+        )
+
+        st.caption(
+            f"Calculated from the column: {amount_col}. "
+            "Check the source data to confirm its unit and meaning."
+        )
+
+    # District-wise chart
+    if district_col:
+        st.markdown("### 📍 District-wise Project Records")
+
+        district_data = (
+            data[district_col]
+            .fillna("Not specified")
+            .astype(str)
+            .value_counts()
+            .reset_index()
+        )
+
+        district_data.columns = ["District", "Projects"]
+
+        fig = px.bar(
+            district_data,
+            x="District",
+            y="Projects",
+            title="Records by District",
+            color="Projects"
+        )
+
+        fig.update_layout(
+            xaxis_title="District",
+            yaxis_title="Number of Records",
+            xaxis_tickangle=-45
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # Status overview
+    if status_col:
+        st.markdown("### 📌 Project Stage Overview")
+
+        status_data = (
+            data[status_col]
+            .fillna("Not specified")
+            .astype(str)
+            .value_counts()
+            .reset_index()
+        )
+
+        status_data.columns = ["Stage", "Records"]
+
+        fig = px.pie(
+            status_data,
+            names="Stage",
+            values="Records",
+            hole=0.45,
+            title="Project Records by Stage"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    # Full records
+    st.markdown("### 📁 Uploaded Project Records")
+
+    search = st.text_input(
+        "Search project records",
+        placeholder="Search by district, project or other details..."
+    )
+
+    if search:
+        mask = data.astype(str).apply(
+            lambda column: column.str.contains(
+                search, case=False, na=False
+            )
+        ).any(axis=1)
+
+        display_data = data[mask]
+    else:
+        display_data = data
+
+    st.dataframe(
+        display_data,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.caption(
+        "Academic demonstration dashboard. "
+        "Figures are calculated from the uploaded records "
+        "and are not independently verified government figures."
+    )
