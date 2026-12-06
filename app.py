@@ -1,691 +1,729 @@
 import streamlit as st
 import pandas as pd
-import plotly.express as px
 from pathlib import Path
-from datetime import date
 
-# =========================================================
+# ============================================================
 # MPLADS INTELLIGENCE
-# Karnataka Development & Project Monitoring
-# Academic demonstration - not an official government site
-# =========================================================
+# Karnataka AI-Powered Development & Project Monitoring System
+# Main Streamlit Application
+# ============================================================
 
 st.set_page_config(
-    page_title="MPLADS INTELLIGENCE | Karnataka",
+    page_title="MPLADS Intelligence | Karnataka",
     page_icon="🏛️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-BASE_DIR = Path(__file__).resolve().parent
+# -------------------- IMPORT MODULES -------------------------
 
-# -------------------- COLOURS ----------------------------
+from data_loader import load_all_records
 
-GREEN = "#173D32"
-DARK_GREEN = "#102D25"
-MID_GREEN = "#285846"
-GOLD = "#C5A15A"
-IVORY = "#F7F5EE"
-RED = "#D62828"
-YELLOW = "#FFCD00"
+from dashboard import render_dashboard
+from project_management import render_project_management
+from fund_management import render_fund_management
+from district_monitoring import render_district_monitoring
+from citizen_feedback import render_citizen_feedback
+from infrastructure_gallery import render_infrastructure_gallery
+from ai_project_intelligence import render_ai_project_intelligence
+from reports_analytics import render_reports_analytics
+from administration import render_administration
 
-# -------------------- DESIGN -----------------------------
+# Existing Supabase and authentication files
+try:
+    from database import get_supabase_client
+except ImportError:
+    get_supabase_client = None
 
-st.markdown(f"""
+try:
+    from auth_backend import (
+        login_user,
+        logout_user,
+        is_logged_in,
+        get_current_user
+    )
+except ImportError:
+    login_user = None
+    logout_user = None
+    is_logged_in = None
+    get_current_user = None
+
+
+# ============================================================
+# GOVERNMENT-STYLE DESIGN
+# ============================================================
+
+st.markdown("""
 <style>
-.stApp {{
-    background: {IVORY};
-    color: #24352D;
-}}
-[data-testid="stSidebar"] {{
-    background: {DARK_GREEN};
-}}
-[data-testid="stSidebar"] * {{
-    color: #FFFFFF !important;
-}}
-.main-banner {{
-    background: linear-gradient(110deg, #102D25, #285846);
-    padding: 30px;
+
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+    --forest: #173D32;
+    --deep: #102B24;
+    --gold: #B18A42;
+    --ivory: #F7F5EE;
+    --cream: #EEE9DC;
+    --text: #263B32;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background: var(--ivory);
+    color: var(--text);
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #102B24, #1D493A);
+}
+
+[data-testid="stSidebar"] * {
+    color: #F7F5EE !important;
+}
+
+[data-testid="stSidebar"] .stRadio label {
+    font-size: 14px;
+    padding: 5px 0;
+}
+
+h1, h2, h3 {
+    color: var(--forest);
+    font-family: 'Playfair Display', serif;
+}
+
+.hero {
+    background:
+        linear-gradient(90deg,
+        rgba(12,39,31,0.96),
+        rgba(12,39,31,0.78)),
+        url("https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1800");
+    background-size: cover;
+    background-position: center;
     border-radius: 16px;
-    border-bottom: 5px solid {GOLD};
+    padding: 35px 30px;
     color: white;
+    border-bottom: 5px solid var(--gold);
     margin-bottom: 22px;
-}}
-.main-banner h1 {{
-    color: white;
-    font-size: 34px;
-    margin: 0;
-}}
-.main-banner p {{
-    color: #E8D9AF;
-    letter-spacing: 1.5px;
-    margin-top: 8px;
-}}
-.section-heading {{
-    color: {GREEN};
-    border-bottom: 2px solid {GOLD};
-    padding-bottom: 8px;
-    margin-top: 24px;
-}}
-div[data-testid="stMetric"] {{
-    background: white;
-    border: 1px solid #E5E0D3;
-    border-left: 4px solid {GOLD};
-    padding: 14px;
-    border-radius: 10px;
-}}
-.photo-caption {{
-    color: {GREEN};
-    font-weight: 600;
-}}
-.footer {{
-    background: {DARK_GREEN};
-    color: white;
+}
+
+.hero h1 {
+    color: #F5E9C8 !important;
+    font-size: 35px;
+    margin-bottom: 5px;
+}
+
+.hero p {
+    color: #F5F1E8;
+    font-size: 15px;
+}
+
+.eyebrow {
+    color: #E3C47D;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.gov-card {
+    background: #FFFFFF;
+    border: 1px solid #E4DDCC;
+    border-left: 4px solid #B18A42;
+    border-radius: 12px;
     padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 3px 12px rgba(20,50,35,0.05);
+}
+
+.gov-card h3 {
+    margin-top: 0;
+}
+
+.section-label {
+    color: #A27A32;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+
+.stButton > button {
+    background: var(--forest);
+    color: white;
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.stButton > button:hover {
+    background: #285B47;
+    color: white;
+    border-color: #D6B66B;
+}
+
+div[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid #E5DDCC;
     border-radius: 10px;
+    padding: 14px;
+}
+
+hr {
+    border-color: #D8CFBA;
+}
+
+.footer {
+    background: #102B24;
+    color: #F7F5EE;
+    padding: 22px;
+    border-radius: 12px;
     text-align: center;
-    margin-top: 30px;
-}}
+    margin-top: 35px;
+}
+
+.small-note {
+    color: #756F62;
+    font-size: 12px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
-# -------------------- CSV DATA ---------------------------
 
-CSV_FILES = {
-    "Completed Projects": "mplads_completed.csv",
-    "Monitoring Projects": "mplads_monitoring.csv",
-    "Recommended Projects": "mplads_recommended.csv",
-    "Sanctioned Projects": "mplads_sanctioned.csv",
-}
+# ============================================================
+# SUPABASE CONNECTION
+# ============================================================
 
-@st.cache_data
-def load_csv(filename):
-    path = BASE_DIR / filename
-    if not path.exists():
-        return pd.DataFrame()
+@st.cache_resource(show_spinner=False)
+def get_supabase_connection():
+    if get_supabase_client is None:
+        return None
+
     try:
-        return pd.read_csv(path)
-    except Exception:
-        try:
-            return pd.read_csv(path, encoding="latin-1")
-        except Exception:
-            return pd.DataFrame()
-
-datasets = {
-    label: load_csv(filename)
-    for label, filename in CSV_FILES.items()
-}
-
-def clean_columns(df):
-    result = df.copy()
-    result.columns = [
-        str(column).strip().upper().replace(" ", "_")
-        for column in result.columns
-    ]
-    return result
-
-datasets = {
-    label: clean_columns(df)
-    for label, df in datasets.items()
-}
-
-all_data = []
-for label, df in datasets.items():
-    if not df.empty:
-        copy_df = df.copy()
-        copy_df["DATASET_SOURCE"] = label
-        all_data.append(copy_df)
-
-if all_data:
-    combined = pd.concat(all_data, ignore_index=True, sort=False)
-else:
-    combined = pd.DataFrame()
-
-# -------------------- HELPERS ----------------------------
-
-def find_column(df, possible_names):
-    for name in possible_names:
-        if name in df.columns:
-            return name
-    return None
-
-def money_value(series):
-    values = (
-        series.astype(str)
-        .str.replace(",", "", regex=False)
-        .str.replace("₹", "", regex=False)
-        .str.replace("Rs.", "", regex=False)
-        .str.strip()
-    )
-    return pd.to_numeric(values, errors="coerce").fillna(0)
-
-def format_rupees(value):
-    return "₹{:,.0f}".format(float(value or 0))
-
-def show_table(df):
-    if df.empty:
-        st.info("No records are available in this dataset.")
-    else:
-        st.dataframe(df, use_container_width=True, hide_index=True)
-
-# -------------------- SUPABASE ---------------------------
-
-def get_supabase():
-    try:
-        from supabase import create_client
-        url = st.secrets["SUPABASE_URL"]
-        key = st.secrets["SUPABASE_KEY"]
-        return create_client(url, key)
+        return get_supabase_client()
     except Exception:
         return None
 
-db = get_supabase()
 
-# -------------------- SIDEBAR ----------------------------
+supabase = get_supabase_connection()
 
-st.sidebar.markdown("# 🏛️ MPLADS")
-st.sidebar.markdown("### INTELLIGENCE")
-st.sidebar.caption("KARNATAKA DEVELOPMENT MONITORING")
 
-page = st.sidebar.radio(
-    "NAVIGATION",
-    [
-        "Home Dashboard",
-        "Leadership",
-        "District Monitoring",
-        "MPLADS Projects",
-        "Fund Management",
-        "Infrastructure Gallery",
-        "AI Project Intelligence",
-        "Citizen Feedback",
-        "Reports & Analytics",
-        "Administration",
-    ],
-)
+# ============================================================
+# AUTHENTICATION HELPERS
+# ============================================================
 
-st.sidebar.divider()
-st.sidebar.caption("Academic demonstration portal")
-st.sidebar.caption("Karnataka | India")
+def current_user_details():
+    if get_current_user is None:
+        return None
 
-# -------------------- HEADER -----------------------------
+    try:
+        return get_current_user()
+    except Exception:
+        return None
 
-st.markdown("""
-<div class="main-banner">
-    <h1>🏛️ MPLADS INTELLIGENCE</h1>
-    <p>KARNATAKA AI-POWERED DEVELOPMENT & PROJECT MONITORING SYSTEM</p>
-    <h3>Transparency&nbsp; • &nbsp;Accountability&nbsp; • &nbsp;Development</h3>
-</div>
-""", unsafe_allow_html=True)
 
-# -------------------- HOME DASHBOARD --------------------
+def logged_in():
+    if is_logged_in is None:
+        return False
 
-if page == "Home Dashboard":
+    try:
+        return bool(is_logged_in())
+    except Exception:
+        return False
 
-    st.markdown(
-        '<h2 class="section-heading">Government Development Overview</h2>',
-        unsafe_allow_html=True
-    )
 
-    st.info(
-        "Centralised demonstration dashboard for monitoring project "
-        "records, development activities and fund information."
-    )
+def user_role(user):
+    if not user:
+        return "citizen"
 
-    project_col = find_column(
-        combined,
-        ["WORK_DESCRIPTION", "PROJECT_NAME", "WORK_NAME", "NAME_OF_WORK"]
-    )
-    amount_col = find_column(
-        combined,
-        ["SANCTION_AMOUNT", "SANCTIONED_AMOUNT", "SANCTIONED_COST",
-         "APPROVED_AMOUNT"]
-    )
-    status_col = find_column(
-        combined,
-        ["WORK_STAGE", "STATUS", "PROJECT_STATUS", "WORK_STATUS"]
-    )
+    return str(user.get("role", "citizen")).lower()
 
-    total_projects = len(combined)
-    total_amount = (
-        money_value(combined[amount_col]).sum()
-        if amount_col else 0
-    )
 
-    completed_count = 0
-    if status_col:
-        completed_count = combined[status_col].astype(str).str.lower().str.contains(
-            "complet", na=False
-        ).sum()
+def login_section():
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Project Records", f"{total_projects:,}")
-    c2.metric("Sanction Amount", format_rupees(total_amount))
-    c3.metric("Completed Records", f"{completed_count:,}")
-    c4.metric("Datasets Loaded", str(sum(not x.empty for x in datasets.values())))
+    st.sidebar.markdown("## 🔐 User Login")
 
-    st.markdown(
-        '<h2 class="section-heading">Karnataka at a Glance</h2>',
-        unsafe_allow_html=True
-    )
+    with st.sidebar.form("mplads_login_form"):
 
-    left, right = st.columns([1.35, 1])
+        email = st.text_input("Email Address")
+        password = st.text_input(
+            "Password",
+            type="password"
+        )
 
-    with left:
-        st.image(
-            "https://images.unsplash.com/photo-1595658658481-d53d3f999875"
-            "?auto=format&fit=crop&w=1200&q=85",
-            caption="Karnataka government and public administration setting",
+        submit = st.form_submit_button(
+            "Login",
             use_container_width=True
         )
 
-    with right:
-        st.markdown("### Karnataka")
-        st.markdown(f"""
-        <div style="
-            background: linear-gradient(135deg,
-            {YELLOW} 0%, {YELLOW} 50%,
-            {RED} 50%, {RED} 100%);
-            border: 3px solid white;
-            border-radius: 14px;
-            min-height: 210px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 3px 12px #00000018;">
-            <div style="font-size:30px;font-weight:800;color:#173D32;">
-                ಕರ್ನಾಟಕ
+        if submit:
+
+            if not email or not password:
+                st.error("Enter email and password.")
+
+            elif login_user is None:
+                st.error("Authentication module is unavailable.")
+
+            else:
+                try:
+                    result = login_user(email, password)
+
+                    if result:
+                        st.success("Login successful.")
+                        st.rerun()
+                    else:
+                        st.error("Login unsuccessful. Check your credentials.")
+
+                except Exception as error:
+                    st.error("Login failed. Check your Supabase configuration.")
+                    st.caption(str(error))
+
+
+# ============================================================
+# LOAD PROJECT RECORDS
+# ============================================================
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_uploaded_records():
+    try:
+        return load_all_records()
+    except Exception as error:
+        st.error("Could not load uploaded project records.")
+        st.caption(str(error))
+        return {}
+
+
+records = get_uploaded_records()
+
+
+# ============================================================
+# HEADER AND IDENTITY
+# ============================================================
+
+def render_header():
+
+    left, right = st.columns([4, 1])
+
+    with left:
+        st.markdown("""
+        <div class="hero">
+            <div class="eyebrow">
+                Government-Inspired Academic Demonstration
             </div>
-            <div style="font-size:22px;font-weight:700;color:#173D32;">
-                KARNATAKA
-            </div>
-            <div style="font-size:12px;color:#173D32;">
-                STATE DEVELOPMENT MONITORING
-            </div>
+            <h1>🏛️ MPLADS INTELLIGENCE</h1>
+            <p>
+                Karnataka AI-Powered Development &
+                Project Monitoring System
+            </p>
+            <p>
+                Transparent monitoring • District insights •
+                Project accountability
+            </p>
         </div>
         """, unsafe_allow_html=True)
-        st.caption(
-            "Karnataka-inspired yellow and red panel. "
-            "This is a decorative panel, not a geographic state map."
+
+    with right:
+        st.markdown("""
+        <div style="
+            background:#fff;
+            border:1px solid #D7C49A;
+            border-radius:14px;
+            padding:12px;
+            text-align:center;
+            margin-top:5px;
+        ">
+            <div style="font-size:34px;">🦁</div>
+            <b style="color:#173D32;">KARNATAKA</b>
+            <div style="font-size:11px;color:#8B713F;">
+                ರಾಜ್ಯ ಅಭಿವೃದ್ಧಿ
+            </div>
+            <hr>
+            <svg viewBox="0 0 160 180"
+                 width="100%"
+                 xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <clipPath id="karnatakaShape">
+                        <path d="
+                        M75 5 L105 15 L120 35 L145 45
+                        L137 68 L150 87 L132 103
+                        L140 126 L120 145 L104 166
+                        L78 174 L62 158 L43 151
+                        L35 128 L17 112 L25 91
+                        L12 72 L30 55 L35 34
+                        L55 22 Z"/>
+                    </clipPath>
+                </defs>
+                <g clip-path="url(#karnatakaShape)">
+                    <rect x="0" y="0" width="160" height="90"
+                          fill="#F5C400"/>
+                    <rect x="0" y="90" width="160" height="100"
+                          fill="#D71920"/>
+                </g>
+                <path d="
+                    M75 5 L105 15 L120 35 L145 45
+                    L137 68 L150 87 L132 103
+                    L140 126 L120 145 L104 166
+                    L78 174 L62 158 L43 151
+                    L35 128 L17 112 L25 91
+                    L12 72 L30 55 L35 34
+                    L55 22 Z"
+                    fill="none" stroke="#8B713F"
+                    stroke-width="3"/>
+            </svg>
+            <small style="color:#776B55;">
+                Karnataka map illustration
+            </small>
+        </div>
+        """, unsafe_allow_html=True)
+
+
+# ============================================================
+# LEADERSHIP INFORMATION
+# ============================================================
+
+def render_leadership():
+
+    st.title("Government Leadership Information")
+
+    st.write(
+        "Leadership information displayed for the academic "
+        "demonstration. Verify current designations before official use."
+    )
+
+    c1, c2 = st.columns(2)
+
+    with c1:
+        st.image(
+            "https://www.dkshivakumar.co.in/images/about.jpg",
+            use_container_width=True
         )
 
+        st.markdown("""
+        <div class="gov-card">
+            <div class="section-label">Chief Minister of Karnataka</div>
+            <h2>D. K. Shivakumar</h2>
+            <p>Chief Minister, Government of Karnataka</p>
+            <p class="small-note">
+                Portrait source: official public profile website.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown(
+            "[Official profile](https://www.dkshivakumar.co.in/)"
+        )
+
+    with c2:
+        st.markdown("""
+        <div style="
+            background:linear-gradient(135deg,#E8E1D1,#FFFFFF);
+            border:1px solid #D5C49D;
+            border-radius:14px;
+            min-height:260px;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            flex-direction:column;
+            text-align:center;
+        ">
+            <div style="font-size:75px;">👤</div>
+            <b style="color:#173D32;">Official portrait reference</b>
+            <span style="font-size:12px;color:#766D5B;">
+                Karnataka Legislative Assembly profile
+            </span>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown("""
+        <div class="gov-card">
+            <div class="section-label">Public Works Department</div>
+            <h2>Satish L. Jarkiholi</h2>
+            <p>Minister for Public Works</p>
+            <p class="small-note">
+                Official legislative profile is linked below.
+            </p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown(
+            "[Karnataka Legislative Assembly profile (PDF)]"
+            "(https://kla.kar.nic.in/assembly/member/16thWhosWho.pdf)"
+        )
+
+    st.info(
+        "The leadership section is informational. "
+        "This application is not operated by or affiliated with "
+        "the Government of Karnataka."
+    )
+
+
+# ============================================================
+# HOME PAGE
+# ============================================================
+
+def render_home():
+
+    render_header()
+
     st.markdown(
-        '<h2 class="section-heading">Project Data Overview</h2>',
+        '<div class="section-label">System Overview</div>',
         unsafe_allow_html=True
     )
 
-    if not combined.empty:
-        if status_col:
-            status_summary = (
-                combined[status_col].fillna("Not specified")
-                .astype(str).value_counts().reset_index()
-            )
-            status_summary.columns = ["Project Status", "Records"]
-            fig = px.pie(
-                status_summary,
-                names="Project Status",
-                values="Records",
-                hole=0.48,
-                title="Project Records by Status"
-            )
-            st.plotly_chart(fig, use_container_width=True)
+    st.title("Karnataka Development Monitoring Portal")
 
-        st.markdown("#### Latest available dataset records")
-        show_table(combined.head(15))
-    else:
-        st.warning(
-            "No CSV records were loaded. Check that the four CSV files "
-            "are in the same GitHub folder as app.py."
-        )
-
-# -------------------- LEADERSHIP ------------------------
-
-elif page == "Leadership":
-
-    st.markdown("## Karnataka Government Leadership")
-
-    st.info(
-        "Leadership names and designations are displayed as supplied "
-        "for this project. Verify current official details before presentation."
-    )
-
-    leaders = [
-        ("D. K. Shivakumar", "Chief Minister of Karnataka"),
-        ("Satish Jarkiholi", "Minister for Public Works"),
-    ]
-
-    for name, designation in leaders:
-        with st.container(border=True):
-            st.subheader(name)
-            st.write(designation)
-            st.caption(
-                "Add an authorised portrait image URL here when one is available."
-            )
-
-    st.markdown("### Government and public administration")
     st.write(
-        "This section is intended to provide leadership information "
-        "relevant to the Karnataka development monitoring demonstration."
+        "A unified academic demonstration platform for exploring "
+        "MPLADS project records, financial information, district "
+        "coverage, citizen feedback and development analytics."
     )
 
-# -------------------- DISTRICT MONITORING ----------------
-
-elif page == "District Monitoring":
-
-    st.markdown("## Karnataka District Monitoring")
-
-    districts = [
-        "Bagalkot", "Ballari", "Belagavi", "Bengaluru Rural",
-        "Bengaluru Urban", "Bidar", "Chamarajanagar",
-        "Chikkaballapur", "Chikkamagaluru", "Chitradurga",
-        "Dakshina Kannada", "Davanagere", "Dharwad", "Gadag",
-        "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar",
-        "Koppal", "Mandya", "Mysuru", "Raichur", "Ramanagara",
-        "Shivamogga", "Tumakuru", "Udupi", "Uttara Kannada",
-        "Vijayanagara", "Vijayapura", "Yadgir"
-    ]
-
-    district = st.selectbox("Select district", districts)
-
-    district_col = find_column(
-        combined,
-        ["DISTRICT", "DISTRICT_NAME", "WORK_DISTRICT"]
+    total_records = sum(
+        len(item["data"]) for item in records.values()
     )
 
-    if district_col:
-        filtered = combined[
-            combined[district_col].astype(str).str.strip().str.lower()
-            == district.lower()
-        ]
-        st.metric("Records found", len(filtered))
-        show_table(filtered)
-    else:
-        st.warning(
-            "The uploaded CSV files do not show a recognised district column. "
-            "Please check their column headings."
-        )
+    districts_found = set()
 
-# -------------------- MPLADS PROJECTS -------------------
+    for item in records.values():
+        df = item["data"]
 
-elif page == "MPLADS Projects":
+        for column in df.columns:
+            if "district" in str(column).lower():
+                districts_found.update(
+                    df[column].dropna().astype(str).tolist()
+                )
+                break
 
-    st.markdown("## MPLADS Project Records")
+    a, b, c, d = st.columns(4)
 
-    source = st.selectbox("Choose dataset", list(datasets.keys()))
-    selected_df = datasets[source]
-
-    st.write(f"Dataset: **{source}**")
-    st.metric("Records", len(selected_df))
-    show_table(selected_df)
+    a.metric("Uploaded Data Files", len(records))
+    b.metric("Total Uploaded Records", f"{total_records:,}")
+    c.metric("Districts in Karnataka", 31)
+    d.metric("Districts in Uploaded Data", len(districts_found))
 
     st.divider()
-    st.markdown("### Add a project to Supabase")
 
-    st.caption(
-        "Project saving requires a working Supabase connection and an "
-        "authenticated administrator account."
-    )
+    st.subheader("Monitoring Modules")
 
-    with st.form("new_project_form"):
-        name = st.text_input("Project name")
-        district_name = st.selectbox(
-            "District",
-            [
-                "Bagalkot", "Ballari", "Belagavi", "Bengaluru Rural",
-                "Bengaluru Urban", "Bidar", "Chamarajanagar",
-                "Chikkaballapur", "Chikkamagaluru", "Chitradurga",
-                "Dakshina Kannada", "Davanagere", "Dharwad", "Gadag",
-                "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar",
-                "Koppal", "Mandya", "Mysuru", "Raichur", "Ramanagara",
-                "Shivamogga", "Tumakuru", "Udupi", "Uttara Kannada",
-                "Vijayanagara", "Vijayapura", "Yadgir"
-            ]
-        )
-        category = st.selectbox(
-            "Category",
-            ["Road", "Bridge", "Education", "Health", "Water",
-             "Sanitation", "Community Infrastructure", "Other"]
-        )
-        amount = st.number_input(
-            "Sanctioned amount (₹)", min_value=0.0, step=10000.0
-        )
-        description = st.text_area("Project description")
-        submitted = st.form_submit_button("Save project")
-
-        if submitted:
-            if not name.strip():
-                st.error("Enter a project name.")
-            elif db is None:
-                st.error("Supabase is not connected. Check Streamlit secrets.")
-            else:
-                try:
-                    result = db.table("projects").insert({
-                        "project_name": name.strip(),
-                        "district": district_name,
-                        "category": category,
-                        "sanctioned_amount": amount,
-                        "description": description,
-                        "status": "Proposed",
-                        "progress": 0
-                    }).execute()
-                    st.success("Project submitted to Supabase.")
-                except Exception as error:
-                    st.error(
-                        "Project could not be saved. Check administrator "
-                        "login and Supabase Row Level Security permissions."
-                    )
-                    st.caption(str(error))
-
-# -------------------- FUND MANAGEMENT ------------------
-
-elif page == "Fund Management":
-
-    st.markdown("## Fund Management")
-
-    amount_col = find_column(
-        combined,
-        ["SANCTION_AMOUNT", "SANCTIONED_AMOUNT", "SANCTIONED_COST",
-         "APPROVED_AMOUNT"]
-    )
-    actual_col = find_column(
-        combined,
-        ["ACTUAL_AMOUNT", "UTILISED_AMOUNT", "UTILIZED_AMOUNT",
-         "EXPENDITURE"]
-    )
-
-    sanctioned = money_value(combined[amount_col]).sum() if amount_col else 0
-    utilised = money_value(combined[actual_col]).sum() if actual_col else 0
-    balance = sanctioned - utilised
-
-    a, b, c = st.columns(3)
-    a.metric("Sanctioned amount", format_rupees(sanctioned))
-    b.metric("Actual / utilised amount", format_rupees(utilised))
-    c.metric("Calculated balance", format_rupees(balance))
-
-    if amount_col and actual_col:
-        st.caption(
-            "Calculated from the matching amount columns in the uploaded CSVs. "
-            "Check for duplicate records before treating totals as official."
-        )
-    else:
-        st.warning(
-            "The CSV files do not contain both recognised sanctioned and "
-            "actual amount columns. Fund totals cannot yet be calculated."
-        )
-
-# -------------------- INFRASTRUCTURE GALLERY ------------
-
-elif page == "Infrastructure Gallery":
-
-    st.markdown("## Infrastructure Development Gallery")
-    st.caption("Illustrative infrastructure photographs from online image sources.")
-
-    gallery = [
-        ("Road construction",
-         "https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=900&q=85"),
-        ("Urban development",
-         "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=85"),
-        ("Solar infrastructure",
-         "https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=900&q=85"),
-        ("Modern buildings",
-         "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=900&q=85"),
-        ("Bridge and transport",
-         "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=900&q=85"),
-        ("Public infrastructure",
-         "https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=85"),
-        ("Construction activity",
-         "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=900&q=85"),
-        ("Road network",
-         "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=85"),
-        ("Development planning",
-         "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=900&q=85"),
+    module_cards = [
+        ("📊", "Government Dashboard",
+         "Project statistics and development overview."),
+        ("🗺️", "District Monitoring",
+         "District-wise project coverage and records."),
+        ("📋", "Project Management",
+         "Search and inspect project information."),
+        ("💰", "Fund Management",
+         "Sanctioned and expenditure record analysis."),
+        ("🤖", "AI Project Intelligence",
+         "Automated monitoring observations."),
+        ("🗣️", "Citizen Feedback",
+         "Submit public feedback about projects."),
+        ("🏗️", "Infrastructure Gallery",
+         "Nine illustrative infrastructure photographs."),
+        ("📈", "Reports and Analytics",
+         "Download project reports."),
+        ("⚙️", "Administration",
+         "Administrator profile and user records.")
     ]
 
-    for start in range(0, len(gallery), 3):
-        cols = st.columns(3)
-        for col, item in zip(cols, gallery[start:start + 3]):
-            with col:
-                st.image(item[1], use_container_width=True)
-                st.markdown(f"**{item[0]}**")
+    columns = st.columns(3)
 
-# -------------------- AI PROJECT INTELLIGENCE ------------
+    for index, item in enumerate(module_cards):
+        with columns[index % 3]:
+            st.markdown(f"""
+            <div class="gov-card">
+                <div style="font-size:27px;">{item[0]}</div>
+                <h3>{item[1]}</h3>
+                <p>{item[2]}</p>
+            </div>
+            """, unsafe_allow_html=True)
 
-elif page == "AI Project Intelligence":
+    st.divider()
 
-    st.markdown("## AI Project Intelligence")
-    st.info(
-        "This first version uses transparent, rule-based indicators. "
-        "It does not claim to run a trained AI model."
+    st.subheader("Government Leadership")
+
+    render_leadership()
+
+    st.markdown("""
+    <div class="footer">
+        <h3 style="color:#F0D99D;">
+            MPLADS INTELLIGENCE
+        </h3>
+        Karnataka AI-Powered Development & Project Monitoring System
+        <br><br>
+        Academic Demonstration • Data Transparency • Public Accountability
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ============================================================
+# SIDEBAR NAVIGATION
+# ============================================================
+
+st.sidebar.markdown("""
+<div style="text-align:center;padding:12px 5px;">
+    <div style="font-size:35px;">🏛️</div>
+    <h2 style="color:#E7CD8E !important;">
+        MPLADS
+    </h2>
+    <p style="font-size:11px;">
+        INTELLIGENCE SYSTEM
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+st.sidebar.divider()
+
+user = current_user_details() if logged_in() else None
+role = user_role(user)
+
+if user:
+    st.sidebar.success(
+        f"Signed in: {user.get('full_name', user.get('email', 'User'))}"
     )
+    st.sidebar.caption(f"Role: {role.upper()}")
 
-    status_col = find_column(
-        combined,
-        ["WORK_STAGE", "STATUS", "PROJECT_STATUS", "WORK_STATUS"]
-    )
+    if st.sidebar.button("Logout", use_container_width=True):
+        if logout_user:
+            try:
+                logout_user()
+            except Exception as error:
+                st.sidebar.error(str(error))
 
-    if combined.empty or not status_col:
+        st.rerun()
+
+else:
+    login_section()
+
+
+st.sidebar.divider()
+st.sidebar.markdown("### MAIN NAVIGATION")
+
+navigation = [
+    "Home",
+    "Government Dashboard",
+    "Leadership Information",
+    "Karnataka District Monitoring",
+    "MPLADS Project Management",
+    "Fund Management",
+    "Infrastructure Gallery",
+    "AI Project Intelligence",
+    "Citizen Feedback",
+    "Reports and Analytics",
+    "Administration"
+]
+
+selected_page = st.sidebar.radio(
+    "Select Module",
+    navigation,
+    label_visibility="collapsed"
+)
+
+st.sidebar.divider()
+
+st.sidebar.markdown("### DATA STATUS")
+
+st.sidebar.metric("Data Files", len(records))
+
+st.sidebar.metric(
+    "Total Records",
+    sum(len(item["data"]) for item in records.values())
+)
+
+if supabase is not None:
+    st.sidebar.success("Supabase connection available")
+else:
+    st.sidebar.warning("Supabase connection unavailable")
+
+st.sidebar.caption(
+    "Academic demonstration. Not an official government portal."
+)
+
+
+# ============================================================
+# PAGE ROUTING
+# ============================================================
+
+if selected_page == "Home":
+
+    render_home()
+
+elif selected_page == "Government Dashboard":
+
+    render_header()
+    render_dashboard(records)
+
+elif selected_page == "Leadership Information":
+
+    render_header()
+    render_leadership()
+
+elif selected_page == "Karnataka District Monitoring":
+
+    render_header()
+    render_district_monitoring(records)
+
+elif selected_page == "MPLADS Project Management":
+
+    render_header()
+    render_project_management(records)
+
+elif selected_page == "Fund Management":
+
+    render_header()
+    render_fund_management(records)
+
+elif selected_page == "Infrastructure Gallery":
+
+    render_header()
+    render_infrastructure_gallery()
+
+elif selected_page == "AI Project Intelligence":
+
+    render_header()
+    render_ai_project_intelligence(records)
+
+elif selected_page == "Citizen Feedback":
+
+    render_header()
+    render_citizen_feedback(supabase, records)
+
+elif selected_page == "Reports and Analytics":
+
+    render_header()
+    render_reports_analytics(records)
+
+elif selected_page == "Administration":
+
+    render_header()
+
+    if not user:
         st.warning(
-            "Project status information is not available in the loaded datasets."
+            "Please log in with an authorised administrator account."
         )
     else:
-        risk_df = combined.copy()
-        risk_df["RISK_INDICATOR"] = risk_df[status_col].astype(str).apply(
-            lambda value:
-                "Needs review" if any(
-                    word in value.lower()
-                    for word in ["delay", "stopped", "pending", "hold"]
-                )
-                else "No delay keyword found"
-        )
+        render_administration(supabase, user)
 
-        st.metric(
-            "Records flagged for review",
-            int((risk_df["RISK_INDICATOR"] == "Needs review").sum())
-        )
-        show_table(
-            risk_df[risk_df["RISK_INDICATOR"] == "Needs review"]
-        )
 
-    st.markdown("### Analysis capabilities")
-    st.write("- Identify records with delay-related status words.")
-    st.write("- Compare sanctioned and actual amounts when available.")
-    st.write("- Review project records by district.")
-    st.write("- Highlight incomplete or missing data.")
-
-# -------------------- CITIZEN FEEDBACK ------------------
-
-elif page == "Citizen Feedback":
-
-    st.markdown("## Citizen Feedback")
-
-    with st.form("citizen_feedback_form"):
-        citizen_name = st.text_input("Your name")
-        feedback_district = st.selectbox(
-            "District",
-            [
-                "Bagalkot", "Ballari", "Belagavi", "Bengaluru Rural",
-                "Bengaluru Urban", "Bidar", "Chamarajanagar",
-                "Chikkaballapur", "Chikkamagaluru", "Chitradurga",
-                "Dakshina Kannada", "Davanagere", "Dharwad", "Gadag",
-                "Hassan", "Haveri", "Kalaburagi", "Kodagu", "Kolar",
-                "Koppal", "Mandya", "Mysuru", "Raichur", "Ramanagara",
-                "Shivamogga", "Tumakuru", "Udupi", "Uttara Kannada",
-                "Vijayanagara", "Vijayapura", "Yadgir"
-            ]
-        )
-        feedback_message = st.text_area("Feedback or project concern")
-        send_feedback = st.form_submit_button("Submit feedback")
-
-        if send_feedback:
-            if not citizen_name.strip() or not feedback_message.strip():
-                st.error("Please enter your name and feedback.")
-            elif db is None:
-                st.error("Supabase is not connected. Feedback was not saved.")
-            else:
-                try:
-                    db.table("citizen_feedback").insert({
-                        "citizen_name": citizen_name.strip(),
-                        "district": feedback_district,
-                        "feedback_message": feedback_message.strip()
-                    }).execute()
-                    st.success("Thank you. Your feedback was submitted.")
-                except Exception as error:
-                    st.error("Feedback could not be saved.")
-                    st.caption(str(error))
-
-# -------------------- REPORTS & ANALYTICS ----------------
-
-elif page == "Reports & Analytics":
-
-    st.markdown("## Reports & Analytics")
-
-    st.markdown("### Available datasets")
-    for label, df in datasets.items():
-        with st.expander(f"{label} — {len(df)} records"):
-            show_table(df)
-
-    if not combined.empty:
-        st.download_button(
-            "Download combined project data (CSV)",
-            data=combined.to_csv(index=False).encode("utf-8"),
-            file_name="mplads_combined_report.csv",
-            mime="text/csv"
-        )
-
-# -------------------- ADMINISTRATION ---------------------
-
-elif page == "Administration":
-
-    st.markdown("## Administration")
-    st.info(
-        "Administrative project creation uses Supabase Row Level Security. "
-        "Only a properly authenticated and authorised administrator should "
-        "be able to create or manage protected records."
-    )
-
-    if db is None:
-        st.warning("Supabase connection is not configured.")
-    else:
-        st.success("Supabase connection settings were detected.")
-        st.caption(
-            "A successful connection does not by itself confirm that "
-            "administrator authentication or permissions are working."
-        )
-
-    st.markdown("### Database tables expected")
-    st.write(
-        "- profiles\n"
-        "- projects\n"
-        "- citizen_feedback\n"
-        "- project_updates"
-    )
-
-# -------------------- FOOTER -----------------------------
+# ============================================================
+# FOOTER
+# ============================================================
 
 st.markdown("""
 <div class="footer">
-    <b>MPLADS INTELLIGENCE</b><br>
-    Karnataka Development & Project Monitoring System<br>
-    <small>Independent Academic Demonstration | Not an Official Government Website</small>
+    <b style="color:#E7CD8E;">
+        MPLADS INTELLIGENCE
+    </b>
+    <br>
+    Karnataka AI-Powered Development & Project Monitoring System
+    <br><br>
+    <span style="font-size:11px;">
+        Academic demonstration only • Uploaded records are not
+        independently verified • Not an official Government of
+        Karnataka website
+    </span>
 </div>
 """, unsafe_allow_html=True)
