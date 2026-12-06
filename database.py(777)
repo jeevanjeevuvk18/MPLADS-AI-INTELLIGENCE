@@ -1,0 +1,220 @@
+import streamlit as st
+from supabase import create_client, Client
+
+
+@st.cache_resource
+def get_supabase_client():
+    """
+    Connect to Supabase using Streamlit secrets.
+    """
+
+    try:
+        supabase_url = st.secrets["SUPABASE_URL"]
+        supabase_key = st.secrets["SUPABASE_KEY"]
+
+        client: Client = create_client(
+            supabase_url,
+            supabase_key
+        )
+
+        return client
+
+    except Exception as error:
+        st.error(
+            "Database connection unavailable. "
+            "Please check your Supabase configuration."
+        )
+        return None
+
+
+def get_database():
+    return get_supabase_client()
+
+
+# ---------------------------------
+# PROJECT MANAGEMENT
+# ---------------------------------
+
+def add_project(project_data):
+    db = get_database()
+
+    if db is None:
+        return False
+
+    try:
+        db.table("projects").insert(
+            project_data
+        ).execute()
+
+        return True
+
+    except Exception as error:
+        st.error(f"Project saving failed: {error}")
+        return False
+
+
+def get_projects():
+    db = get_database()
+
+    if db is None:
+        return []
+
+    try:
+        response = (
+            db.table("projects")
+            .select("*")
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return response.data or []
+
+    except Exception as error:
+        st.error(f"Unable to load projects: {error}")
+        return []
+
+
+def update_project(project_id, updated_data):
+    db = get_database()
+
+    if db is None:
+        return False
+
+    try:
+        db.table("projects").update(
+            updated_data
+        ).eq("id", project_id).execute()
+
+        return True
+
+    except Exception as error:
+        st.error(f"Project update failed: {error}")
+        return False
+
+
+def delete_project(project_id):
+    db = get_database()
+
+    if db is None:
+        return False
+
+    try:
+        db.table("projects").delete().eq(
+            "id", project_id
+        ).execute()
+
+        return True
+
+    except Exception as error:
+        st.error(f"Project deletion failed: {error}")
+        return False
+
+
+# ---------------------------------
+# CITIZEN FEEDBACK
+# ---------------------------------
+
+def add_feedback(feedback_data):
+    db = get_database()
+
+    if db is None:
+        return False
+
+    try:
+        db.table("citizen_feedback").insert(
+            feedback_data
+        ).execute()
+
+        return True
+
+    except Exception as error:
+        st.error(f"Feedback submission failed: {error}")
+        return False
+
+
+def get_feedback():
+    db = get_database()
+
+    if db is None:
+        return []
+
+    try:
+        response = (
+            db.table("citizen_feedback")
+            .select("*")
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return response.data or []
+
+    except Exception as error:
+        st.error(f"Unable to load feedback: {error}")
+        return []
+
+
+# ---------------------------------
+# DISTRICT MANAGEMENT
+# ---------------------------------
+
+def get_districts():
+    return [
+        "Bagalkot",
+        "Ballari",
+        "Belagavi",
+        "Bengaluru Rural",
+        "Bengaluru Urban",
+        "Bidar",
+        "Chamarajanagar",
+        "Chikkaballapur",
+        "Chikkamagaluru",
+        "Chitradurga",
+        "Dakshina Kannada",
+        "Davanagere",
+        "Dharwad",
+        "Gadag",
+        "Hassan",
+        "Haveri",
+        "Kalaburagi",
+        "Kodagu",
+        "Kolar",
+        "Koppal",
+        "Mandya",
+        "Mysuru",
+        "Raichur",
+        "Ramanagara",
+        "Shivamogga",
+        "Tumakuru",
+        "Udupi",
+        "Uttara Kannada",
+        "Vijayanagara",
+        "Vijayapura",
+        "Yadgir"
+    ]
+
+
+# ---------------------------------
+# DASHBOARD STATISTICS
+# ---------------------------------
+
+def get_dashboard_statistics():
+
+    projects = get_projects()
+
+    total_projects = len(projects)
+
+    completed_projects = sum(
+        1 for project in projects
+        if project.get("status") == "Completed"
+    )
+
+    total_funds = sum(
+        float(project.get("sanctioned_amount") or 0)
+        for project in projects
+    )
+
+    return {
+        "total_projects": total_projects,
+        "completed_projects": completed_projects,
+        "total_funds": total_funds
+    }
