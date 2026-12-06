@@ -1,0 +1,174 @@
+import streamlit as st
+import pandas as pd
+
+
+def find_column(df, keywords):
+    for column in df.columns:
+        name = str(column).lower().replace("_", " ")
+        if any(word in name for word in keywords):
+            return column
+    return None
+
+
+def render_project_management(records):
+
+    st.title("📋 MPLADS Project Management")
+    st.write(
+        "Search, filter and monitor projects "
+        "from the uploaded Karnataka MPLADS records."
+    )
+
+    if not records:
+        st.warning("No project records found.")
+        return
+
+    frames = []
+
+    for item in records.values():
+        df = item["data"].copy()
+        df["SOURCE_FILE"] = item["filename"]
+        df["PROJECT_STAGE"] = item["stage"]
+        frames.append(df)
+
+    if not frames:
+        st.info("No project data available.")
+        return
+
+    data = pd.concat(frames, ignore_index=True, sort=False)
+
+    district_col = find_column(data, ["district"])
+    name_col = find_column(
+        data,
+        ["project name", "work description", "work name",
+         "project description"]
+    )
+    status_col = find_column(data, ["status", "work stage"])
+    amount_col = find_column(
+        data,
+        ["sanction amount", "sanctioned amount",
+         "recommended amount", "actual amount"]
+    )
+
+    st.markdown("### Project Statistics")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total Records", len(data))
+
+    col2.metric(
+        "Districts",
+        data[district_col].nunique()
+        if district_col else "Unavailable"
+    )
+
+    col3.metric(
+        "Project Stages",
+        data[status_col].nunique()
+        if status_col else data["PROJECT_STAGE"].nunique()
+    )
+
+    st.divider()
+
+    st.markdown("### Search and Filter")
+
+    search = st.text_input(
+        "Search projects",
+        placeholder="Enter project name or keyword"
+    )
+
+    filtered = data.copy()
+
+    if district_col:
+        districts = sorted(
+            filtered[district_col]
+            .dropna()
+            .astype(str)
+            .unique()
+        )
+
+        selected_district = st.selectbox(
+            "Select District",
+            ["All Districts"] + districts
+        )
+
+        if selected_district != "All Districts":
+            filtered = filtered[
+                filtered[district_col].astype(str)
+                == selected_district
+            ]
+
+    if status_col:
+        statuses = sorted(
+            filtered[status_col]
+            .dropna()
+            .astype(str)
+            .unique()
+        )
+
+        selected_status = st.selectbox(
+            "Select Project Status",
+            ["All Statuses"] + statuses
+        )
+
+        if selected_status != "All Statuses":
+            filtered = filtered[
+                filtered[status_col].astype(str)
+                == selected_status
+            ]
+
+    if search:
+        mask = filtered.astype(str).apply(
+            lambda column: column.str.contains(
+                search, case=False, na=False
+            )
+        ).any(axis=1)
+
+        filtered = filtered[mask]
+
+    st.markdown("### Matching Project Records")
+
+    st.metric("Matching Records", len(filtered))
+
+    st.dataframe(
+        filtered,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    if name_col:
+        st.markdown("### Project Details")
+
+        project_names = (
+            filtered[name_col]
+            .dropna()
+            .astype(str)
+            .unique()
+            .tolist()
+        )
+
+        if project_names:
+            selected_project = st.selectbox(
+                "Choose a project",
+                project_names
+            )
+
+            project = filtered[
+                filtered[name_col].astype(str)
+                == selected_project
+            ].iloc[0]
+
+            st.write("**Project:**", selected_project)
+
+            if district_col:
+                st.write("**District:**", project[district_col])
+
+            if status_col:
+                st.write("**Status:**", project[status_col])
+
+            if amount_col:
+                st.write("**Amount:**", project[amount_col])
+
+    st.caption(
+        "This module displays uploaded records. "
+        "It does not modify the original files or Supabase database."
+    )
