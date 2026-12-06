@@ -1,0 +1,129 @@
+import streamlit as st
+import pandas as pd
+from datetime import datetime, timezone
+
+
+def render_citizen_feedback(supabase, records):
+
+    st.title("🗣️ Citizen Feedback")
+    st.write(
+        "Share feedback, report project concerns, "
+        "and contribute to Karnataka's development monitoring."
+    )
+
+    if supabase is None:
+        st.error("Supabase connection is not available.")
+        return
+
+    # Collect available districts from uploaded records
+    districts = []
+
+    if records:
+        for item in records.values():
+            df = item["data"]
+
+            for column in df.columns:
+                if "district" in str(column).lower():
+                    districts.extend(
+                        df[column].dropna().astype(str).tolist()
+                    )
+                    break
+
+    districts = sorted(set(districts))
+
+    if not districts:
+        districts = ["Other / Not specified"]
+
+    st.subheader("Submit Your Feedback")
+
+    with st.form("citizen_feedback_form"):
+
+        citizen_name = st.text_input("Your Name")
+
+        citizen_email = st.text_input(
+            "Email Address (optional)"
+        )
+
+        district = st.selectbox(
+            "Select District",
+            districts
+        )
+
+        project_id = st.text_input(
+            "Project ID (optional)"
+        )
+
+        feedback_type = st.selectbox(
+            "Feedback Category",
+            [
+                "Project Progress",
+                "Construction Quality",
+                "Delayed Work",
+                "Fund Utilisation",
+                "Public Safety",
+                "Other"
+            ]
+        )
+
+        feedback_message = st.text_area(
+            "Describe Your Feedback",
+            height=150
+        )
+
+        submitted = st.form_submit_button(
+            "Submit Feedback"
+        )
+
+        if submitted:
+
+            if not citizen_name.strip():
+                st.error("Please enter your name.")
+
+            elif not feedback_message.strip():
+                st.error("Please enter your feedback.")
+
+            else:
+
+                feedback_record = {
+                    "citizen_name": citizen_name.strip(),
+                    "district": district,
+                    "feedback_message": (
+                        f"Category: {feedback_type}\n"
+                        f"Email: {citizen_email.strip()}\n"
+                        f"{feedback_message.strip()}"
+                    ),
+                    "feedback_status": "Submitted"
+                }
+
+                if project_id.strip():
+                    feedback_record["project_id"] = (
+                        project_id.strip()
+                    )
+
+                try:
+                    result = (
+                        supabase.table("citizen_feedback")
+                        .insert(feedback_record)
+                        .execute()
+                    )
+
+                    st.success(
+                        "Your feedback was submitted successfully."
+                    )
+
+                except Exception as error:
+                    st.error(
+                        "Could not save feedback. "
+                        "Please check the Supabase table and permissions."
+                    )
+                    st.caption(str(error))
+
+    st.divider()
+
+    st.subheader("Feedback Information")
+
+    st.info(
+        "Submitted feedback is stored in the Supabase "
+        "citizen_feedback table. Viewing all submissions "
+        "requires an authorised officer or administrator login."
+    )
