@@ -1,0 +1,10 @@
+streamlit
+supabase
+pandas
+numpy
+plotly
+Pillow
+requests
+python-dotenv
+openpyxl
+reportlab
