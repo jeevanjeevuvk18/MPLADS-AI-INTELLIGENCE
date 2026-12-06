@@ -1,162 +1,74 @@
-from pathlib import Path
+import os
 import json
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-# --------------------------------------------------
-# MPLADS INTELLIGENCE - DATA LOADER
-# --------------------------------------------------
-
-BASE_DIR = Path(__file__).resolve().parent
-
-DATA_DIRS = [
-    BASE_DIR / "data",
-    BASE_DIR
-]
-
-SUPPORTED_EXTENSIONS = {".csv", ".xlsx", ".xls", ".json"}
-
-
-def find_data_files():
-    """Find supported data files in the project and data folder."""
-    files = []
-
-    for folder in DATA_DIRS:
-        if folder.exists():
-            for file in folder.iterdir():
-                if (
-                    file.is_file()
-                    and file.suffix.lower() in SUPPORTED_EXTENSIONS
-                    and not file.name.startswith("~$")
-                ):
-                    files.append(file)
-
-    # Avoid duplicate paths
-    return list(dict.fromkeys(files))
-
-
-def read_data_file(file_path):
-    """Read CSV, Excel or JSON records safely."""
-    extension = file_path.suffix.lower()
-
-    try:
-        if extension == ".csv":
-            return pd.read_csv(file_path)
-
-        if extension in [".xlsx", ".xls"]:
-            return pd.read_excel(file_path)
-
-        if extension == ".json":
-            with open(file_path, "r", encoding="utf-8") as file:
-                data = json.load(file)
-
-            if isinstance(data, list):
-                return pd.DataFrame(data)
-
-            if isinstance(data, dict):
-                # Support common JSON record containers
-                for key in ["data", "records", "projects", "results"]:
-                    if isinstance(data.get(key), list):
-                        return pd.DataFrame(data[key])
-
-                return pd.json_normalize(data)
-
-        return pd.DataFrame()
-
-    except Exception as error:
-        st.warning(f"Could not read {file_path.name}: {error}")
-        return pd.DataFrame()
-
-
-def identify_stage(filename):
-    """Identify the project stage from the filename."""
-    name = filename.lower()
-
-    if "recommend" in name:
-        return "Recommended"
-
-    if "sanction" in name:
-        return "Sanctioned"
-
-    if "complet" in name:
-        return "Completed"
-
-    if "ongoing" in name:
-        return "Ongoing"
-
-    return "Other"
-
 
 def load_all_records():
-    """Load all supported data files."""
+    """Load CSV, Excel and JSON project records from the repository."""
+
     records = {}
-    files = find_data_files()
+    base_dir = Path(__file__).resolve().parent
 
-    for file_path in files:
-        df = read_data_file(file_path)
+    search_dirs = [base_dir, base_dir / "data"]
 
-        if not df.empty:
-            df.columns = [
-                str(column).strip()
-                for column in df.columns
-            ]
+    for folder in search_dirs:
+        if not folder.exists():
+            continue
 
-            records[file_path.stem] = {
-                "data": df,
-                "stage": identify_stage(file_path.name),
-                "filename": file_path.name
-            }
+        for file_path in folder.iterdir():
+            if not file_path.is_file():
+                continue
 
-    return records
+            try:
+                suffix = file_path.suffix.lower()
 
+                if suffix == ".csv":
+                    df = pd.read_csv(file_path)
 
-def get_combined_records(records):
-    """Combine all loaded records into one dataframe."""
-    frames = []
+                elif suffix in [".xlsx", ".xls"]:
+                    df = pd.read_excel(file_path)
 
-    for item in records.values():
-        df = item["data"].copy()
-        df["SOURCE_FILE"] = item["filename"]
-        df["PROJECT_STAGE"] = item["stage"]
-        frames.append(df)
+                elif suffix == ".json":
+                    with open(file_path, "r", encoding="utf-8") as file:
+                        content = json.load(file)
 
-    if not frames:
-        return pd.DataFrame()
+                    if isinstance(content, list):
+                        df = pd.DataFrame(content)
+                    elif isinstance(content, dict):
+                        df = pd.DataFrame(content)
+                    else:
+                        continue
+                else:
+                    continue
 
-    return pd.concat(frames, ignore_index=True, sort=False)
+                if df.empty:
+                    continue
 
+                name = file_path.stem.lower()
 
-def show_data_status():
-    """Display the uploaded data status in Streamlit."""
-    records = load_all_records()
+                if "recommend" in name:
+                    stage = "Recommended"
+                elif "sanction" in name:
+                    stage = "Sanctioned"
+                elif "complete" in name:
+                    stage = "Completed"
+                elif "ongoing" in name:
+                    stage = "Ongoing"
+                else:
+                    stage = "Other"
 
-    st.subheader("MPLADS Records Database")
+                records[name] = {
+                    "data": df,
+                    "stage": stage,
+                    "filename": file_path.name
+                }
 
-    if not records:
-        st.warning(
-            "No supported records found. "
-            "Upload CSV, Excel or JSON files to the repository."
-        )
-        return records
-
-    total_records = sum(
-        len(item["data"]) for item in records.values()
-    )
-
-    col1, col2 = st.columns(2)
-
-    col1.metric("Files Loaded", len(records))
-    col2.metric("Total Records", total_records)
-
-    for key, item in records.items():
-        with st.expander(
-            f"{item['filename']} — {item['stage']}"
-        ):
-            st.write("Records:", len(item["data"]))
-            st.write("Columns:", list(item["data"].columns))
-            st.dataframe(
-                item["data"].head(10),
-                use_container_width=True
-            )
+            except Exception as error:
+                st.warning(
+                    f"Could not load {file_path.name}: {error}"
+                )
 
     return records
